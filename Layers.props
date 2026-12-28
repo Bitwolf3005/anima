@@ -1,0 +1,28 @@
+<Project>
+  <!-- Shared settings of the layer projects. Layers, lowest first: Anima.Engine (generic: seams, tick loop, sessions),
+       Anima.C2E (everything Creatures-specific, layered by folder), then the apps. A project references only lower ones. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+  </PropertyGroup>
+  <!-- InternalsVisibleTo: only the pairs that really use internals. IvtAll=true restores the old blanket list, and
+       IvtDenyTarget/IvtDenyOwner take one pair away, so a build shows whether a pair is still needed. Prefer making a
+       member public over adding a pair. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Anima.C2E' and '$(IvtAll)' != 'true'">
+    <InternalsVisibleTo Include="Anima.Check" />
+    <InternalsVisibleTo Include="Anima.Host" />
+    <InternalsVisibleTo Include="Anima.Terrarium" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IvtAll)' == 'true'">
+    <InternalsVisibleTo Include="Anima.Engine" />
+    <InternalsVisibleTo Include="Anima.C2E" />
+    <InternalsVisibleTo Include="Anima.Terrarium" />
+    <InternalsVisibleTo Include="Anima.Host" />
+    <InternalsVisibleTo Include="Anima.Check" />
+    <InternalsVisibleTo Include="Anima.Dashboard" />
+    <InternalsVisibleTo Remove="$(IvtDenyTarget)" Condition="'$(IvtDenyTarget)' != '' and ('$(IvtDenyOwner)' == '' or '$(IvtDenyOwner)' == '$(MSBuildProjectName)')" />
+  </ItemGroup>
+</Project>

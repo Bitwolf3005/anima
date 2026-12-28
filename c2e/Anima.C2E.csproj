@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Everything Creatures-specific, in one project over the generic Anima.Engine. One folder per system,
+       lowest layer first: Files/Formats/ (file readers), Life/ (the creature: no world, no CAOS), Engine/, World/, Map/ and
+       friends (the DS world, agents, map, bodies, presentation), Caos/ (the VM, no world types; subfolders Syntax/, Vm/,
+       Handlers/, World/, Cos/ share the Anima.C2E.Caos namespace) and Caos/Bindings/ (CAOS bound to the world), Game/ (DS
+       game data, saves), Session/ (running a world as a program). A folder uses only folders below it; the compiler
+       doesn't enforce this, a separate dependency check does. -->
+  <Import Project="..\Layers.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\engine\Anima.Engine.csproj" />
+    <Using Include="Anima.Engine" />
+    <Using Include="Anima.C2E.Life" />
+    <Using Include="Anima.C2E.Cameras" />
+    <Using Include="Anima.C2E.Caos" />
+    <Using Include="Anima.C2E.Creatures" />
+    <Using Include="Anima.C2E.Files" />
+    <Using Include="Anima.C2E.Game" />
+    <Using Include="Anima.C2E.Input" />
+    <Using Include="Anima.C2E.Life" />
+    <Using Include="Anima.C2E.Map" />
+    <Using Include="Anima.C2E.Physics" />
+    <Using Include="Anima.C2E.Ports" />
+    <Using Include="Anima.C2E.Presentation" />
+    <Using Include="Anima.C2E.Session" />
+    <Using Include="Anima.C2E.Vehicles" />
+    <Using Include="Anima.C2E.World" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/layers/">
+    <Project Path="engine/Anima.Engine.csproj" />
+    <Project Path="c2e/Anima.C2E.csproj" />
+  </Folder>
+  <Folder Name="/apps/">
+    <Project Path="terrarium/Anima.Terrarium.csproj" />
+    <Project Path="host/Anima.Host.csproj" />
+    <Project Path="dashboard/Anima.Dashboard.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Layer 3 (abstract): the engine seams only (IScripting, IAgentScript, IWorld, IAgent, ...). References no other
+       layer. The C2E implementation lives in the nested project C2E/Anima.C2E.Engine.csproj. -->
+  <Import Project="..\Layers.props" />
+
+  <ItemGroup>
+    <Compile Remove="C2E/**" />
+    <None Remove="C2E/**" />
+    <EmbeddedResource Remove="C2E/**" />
+  </ItemGroup>
+
+</Project>
