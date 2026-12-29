@@ -39,7 +39,7 @@ sealed class MusicHost
         {
             if (files.TryGetValue(name, out var f)) return f;
             f = new MngFile();
-            if (Path.GetFileName(name) == name && dirs.Select(d => Path.Combine(d, name)).FirstOrDefault(File.Exists) is string path)
+            if (Path.GetFileName(name) == name && dirs.Select(d => FileCase.File(d, name)).FirstOrDefault(p => p != null) is string path)
                 try { f = MngFile.Load(path); }
                 catch (Exception e) { Console.WriteLine($"music: {path}: {e.Message}"); }
             return files[name] = f;

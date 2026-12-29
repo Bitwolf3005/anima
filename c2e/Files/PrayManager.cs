@@ -68,7 +68,7 @@ public sealed class PrayManager
     /// secondary: GetLangPrimary/Secondary @00548BA0/@00548C30); LocaliseFilename @005487A0 → FindBestFile @00549470.</summary>
     static IEnumerable<string> LocaliseDirContents(string dir, string ext)
     {
-        var infos = Directory.GetFiles(dir, "*." + ext).Select(f =>
+        var infos = FileCase.GetFiles(dir, "*." + ext).Select(f =>
         {
             string name = Path.GetFileNameWithoutExtension(f), stem = name, pri = "", sec = "";
             int dash = name.IndexOf('-');
@@ -195,11 +195,11 @@ public sealed class PrayManager
                 10 => "Creature Galleries", 11 => "My Creatures", _ => null };
             if (sub != null)
                 foreach (var images in new[] { gameImagesDir, extraImagesDir })
-                    if (images != null && File.Exists(Path.Combine(Path.GetDirectoryName(images)!, sub, name.ToLowerInvariant()))) return true;
+                    if (images != null && FileCase.File(Path.GetDirectoryName(images)!, Path.Combine(sub, name)) != null) return true;
             return known;
         }
         string safe = name.ToLowerInvariant();
-        bool exists = File.Exists(Path.Combine(gameImagesDir, safe)) || (extraImagesDir != null && File.Exists(Path.Combine(extraImagesDir, safe))) || File.Exists(Path.Combine(InstallImagesDir, safe));
+        bool exists = FileCase.File(gameImagesDir, safe) != null || (extraImagesDir != null && FileCase.File(extraImagesDir, safe) != null) || FileCase.File(InstallImagesDir, safe) != null;
         if (!install) return known || exists;
         if (exists) return true;
         if (!known) return false;

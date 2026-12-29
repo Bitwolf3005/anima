@@ -47,7 +47,7 @@ sealed unsafe partial class HostWindow(WorldThread worldThread, HostSettings set
         if (dialogs && w.Caos?.World is { } cw) cw.AskRunError = (a, s, e) => RunErrorDialog.Ask(cw, a, s, e, ErrorDialog.Show);
         renderer.Forget(); mixer.StopAll(); loops.Clear(); sounds.Clear(); track = 0; handView = default;
         effects.StopAll();
-        if (stream != null && w.Caos is { } caos) w.Sounds.Manager = new SoundManager(caos.Files.Dirs[InstallDirs.Sounds], effects);
+        if (stream != null && w.Caos is { } caos) w.Sounds.Manager = new SoundManager(caos.Files.SoundPath, effects);
     }
 
     /// <summary>WorldThread.Frame: on the world thread, 20 times a second.</summary>
@@ -56,11 +56,17 @@ sealed unsafe partial class HostWindow(WorldThread worldThread, HostSettings set
         var w = worldThread.World;
         Music(w);
         if (ticks < killerTicks) ticks++;
-        fullScreen = w.FullScreen;      // DS's 800x600 mode, scaled to the desktop's (HostSettings.FullScreenW)
-        if (w.FullScreen) w.Cameras.ResizeWindow(HostSettings.FullScreenW, HostSettings.FullScreenH);
+        // DS's 800x600 mode, scaled to the desktop's (HostSettings.FullScreenW); on Android always, as the app owns the screen
+        fullScreen = w.FullScreen || OperatingSystem.IsAndroid();
+        if (fullScreen) w.Cameras.ResizeWindow(HostSettings.FullScreenW, HostSettings.FullScreenH);
         else if (windowW > 0) w.Cameras.ResizeWindow(windowW, windowH);     // also after LOAD: the new world takes this window
         w.Cameras.KeyScroll();
         FollowView(w);
+        // touch: the on-screen keyboard is for an entry part in view (DS parks its closed agent help, which keeps the
+        // focus, far off the map)
+        if (touch)
+            entryFocused = w.Focus.Entry() is var (a, _, _) && w.Cameras.Rect is { } r
+                           && a.X >= r[0] && a.X < r[2] && a.Y >= r[1] && a.Y < r[3];
 
         int left = 0, top = 0, width = HostSettings.FullScreenW, height = HostSettings.FullScreenH;
         int screenW = width, screenH = height;
@@ -142,13 +148,22 @@ sealed unsafe partial class HostWindow(WorldThread worldThread, HostSettings set
 
     public int Run(string? shot, double seconds, int? room)
     {
-        if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_AUDIO))
+        // Android: SDL asks for any orientation for a resizable window, over the manifest's landscape lock
+        if (OperatingSystem.IsAndroid()) SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+        // touch: our own gestures (HostWindow.Touch.cs), not SDL's fingers-as-mouse
+        if (touch) SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+        if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO))
         { Console.Error.WriteLine($"SDL_Init: {SDL_GetError()}"); return 1; }
-
-        var spec = new SDL_AudioSpec { format = SDL_AudioFormat.SDL_AUDIO_S16LE, channels = 2, freq = settings.AudioRate };
-        stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, null, IntPtr.Zero);
-        if (stream == null) Console.Error.WriteLine($"audio: {SDL_GetError()}");
-        else SDL_ResumeAudioStreamDevice(stream);
+        // Audio on its own: a machine with no sound backend (no PulseAudio/PipeWire library) still gets the window.
+        if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
+            Console.Error.WriteLine($"audio: {SDL_GetError()}; running without sound");
+        else
+        {
+            var spec = new SDL_AudioSpec { format = SDL_AudioFormat.SDL_AUDIO_S16LE, channels = 2, freq = settings.AudioRate };
+            stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, null, IntPtr.Zero);
+            if (stream == null) Console.Error.WriteLine($"audio: {SDL_GetError()}");
+            else SDL_ResumeAudioStreamDevice(stream);
+        }
 
         var session = worldThread.Requests;     // the session's hooks; a LOAD's world gets them before its scripts (OpenWorld)
         session.Progress = new ProgressBar(renderer.ShowProgress);
@@ -157,7 +172,15 @@ sealed unsafe partial class HostWindow(WorldThread worldThread, HostSettings set
         Attach(worldThread.World);
         worldThread.Session.Loaded = w => Attach((C2EWorld)w);
         worldThread.Frame = () => { Present(); Feed(); };
-        worldThread.Ended = r => { if (r == WorldRequest.Quit) Console.WriteLine("QUIT"); Environment.Exit(r == WorldRequest.Quit ? 0 : -1); };
+        worldThread.Ended = r =>
+        {
+            if (r == WorldRequest.Quit) Console.WriteLine("QUIT");
+            if (!OperatingSystem.IsAndroid()) Environment.Exit(r == WorldRequest.Quit ? 0 : -1);
+            // Android: the window loop ends and Main returns, so SDL's activity finishes as it expects
+            var quit = new SDL_Event { type = (uint)SDL_EventType.SDL_EVENT_QUIT };
+            SDL_PushEvent(&quit);
+        };
+        if (OperatingSystem.IsAndroid()) WatchLifecycle();
         new Thread(worldThread.Run) { IsBackground = true, Name = "world" }.Start();
         if (room is int id) worldThread.Invoke(() => { worldThread.World.Cameras.SetMetaRoom(id, -1, -1, false); return true; });
 
@@ -192,9 +215,14 @@ sealed unsafe partial class HostWindow(WorldThread worldThread, HostSettings set
                     case SDL_EventType.SDL_EVENT_KEY_UP: KeyUp(e.key.key); break;
                     case SDL_EventType.SDL_EVENT_TEXT_INPUT: Typed(e.text.text); break;
                     case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST: ReleaseKeys(); break;
+                    case SDL_EventType.SDL_EVENT_FINGER_DOWN or SDL_EventType.SDL_EVENT_FINGER_UP
+                        or SDL_EventType.SDL_EVENT_FINGER_MOTION or SDL_EventType.SDL_EVENT_FINGER_CANCELED:
+                        if (touch) Finger(e.Type, e.tfinger.fingerID, e.tfinger.x, e.tfinger.y, clock.Elapsed.TotalSeconds, w, h);
+                        break;
                 }
             }
 
+            if (touch && win != null) TouchTick(win, clock.Elapsed.TotalSeconds);
             Scene? s;
             int asked;
             lock (gate) (s, asked, flipAsked) = (scene, flipAsked, 0);
@@ -211,10 +239,11 @@ sealed unsafe partial class HostWindow(WorldThread worldThread, HostSettings set
                         if (!SDL_CreateWindowAndRenderer(settings.Title, s.ScreenW, s.ScreenH, SDL_WindowFlags.SDL_WINDOW_RESIZABLE | (screenSaver ? SDL_WindowFlags.SDL_WINDOW_ALWAYS_ON_TOP : 0), &nw, &nr))
                         { Console.Error.WriteLine($"window: {SDL_GetError()}"); return 1; }
                         win = nw; ren = nr;
-                        if (fitFrame) FitFrame(win, s.ScreenW, s.ScreenH);
-                        if (fitFrame && dialogs) PlaceWindow(win);
+                        bool desktop = !OperatingSystem.IsAndroid();   // Android: one full-screen surface, no frame
+                        if (fitFrame && desktop) FitFrame(win, s.ScreenW, s.ScreenH);
+                        if (fitFrame && dialogs && desktop) PlaceWindow(win);
                         SDL_SetRenderVSync(ren, 1);
-                        SDL_StartTextInput(win);
+                        if (desktop) SDL_StartTextInput(win);       // on Android this opens the on-screen keyboard
                     }
                     else SDL_DestroyTexture(tex);
                     tex = SDL_CreateTexture(ren, SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888,
@@ -228,6 +257,7 @@ sealed unsafe partial class HostWindow(WorldThread worldThread, HostSettings set
                         : SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_DISABLED);
                     SDL_SetWindowFullscreen(win, isFull);
                 }
+                if (touch) FitAboveKeyboard(win, ren);
                 renderer.Draw(s, frame);
                 renderer.PlayFlip(frame, w, h);
                 renderer.DrawProgress(frame, w, h);
@@ -236,6 +266,7 @@ sealed unsafe partial class HostWindow(WorldThread worldThread, HostSettings set
                 // 1:1 from the window's top left, so the mouse is in picture pixels; a smaller metaroom leaves a border
                 var at = new SDL_FRect { x = 0, y = 0, w = w, h = h };
                 SDL_RenderTexture(ren, tex, null, &at);
+                if (touch) DrawSpeechButton(ren, h);
                 SDL_RenderPresent(ren);
                 if (clock.Elapsed.TotalSeconds >= nextTitle)
                 {

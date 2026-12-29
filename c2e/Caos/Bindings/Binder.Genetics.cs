@@ -44,7 +44,7 @@ sealed partial class Binder
             if (a == null) throw CaosRunError.NullHandle();
             var d = C2ECaos.A(a);
             var files = name.IndexOfAny(['/', '\\']) >= 0 ? [] : h.Files.Pray.GeneticsDirs.Where(Directory.Exists)
-                .SelectMany(dir => Directory.GetFiles(dir, name + ".gen")).ToList();
+                .SelectMany(dir => FileCase.GetFiles(dir, name + ".gen")).ToList();
             if (files.Count == 0) throw new CaosRunError(0x5D, "GENE LOAD: no genome file " + name);
             string file = files[w.Rand(0, files.Count - 1)];
             var genome = File.ReadAllBytes(file);

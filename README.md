@@ -61,6 +61,15 @@ Built and tested on **Windows** only. The code is .NET and SDL3, so Linux and ma
 but they are untested. DS's mixed-case file names will probably cause trouble on file systems
 that are case-sensitive.
 
+**Android** (tested on one Samsung tablet, Android 14): the APK holds the program only, no game
+files. Install it (`adb install anima-android.apk`, or open it on the device and allow the
+install), start it once, then copy (from a PC over USB; most file managers on the device cannot
+reach this folder) your DS copy's `Docking Station` and `Creatures 3` folders into
+`Android/data/org.anima.terrarium/files/` on the device (about 9,000 files; over USB this took
+half an hour). Touch: tap is a left click, long press
+picks up (lift to drop), dragging scrolls, and the speech-bubble button bottom left opens the
+keyboard. Building it needs the .NET `android` workload; the project is not in `Anima.slnx`.
+
 ## Building
 
 You need the **.NET 10 SDK** or newer. It builds programs for the .NET 8 runtime.

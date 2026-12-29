@@ -1,8 +1,8 @@
 namespace Anima.Host;
 
 /// <summary>How the host starts DS. With a My Worlds folder it starts as the original game does, in the Startup
-/// world (the switcher, which loads, saves and quits); without one, in a new world built from the bootstrap (or a saved
-/// world file).</summary>
+/// world (the switcher, which loads, saves and quits). Without --worlds the folder is machine.cfg's "Worlds Directory";
+/// only --world FILE (a new world from the bootstrap, or that saved world file) or --from-save SAVE starts elsewhere.</summary>
 sealed class WorldStart
 {
     public readonly WorldSetup Setup = new();
@@ -22,7 +22,7 @@ sealed class WorldStart
         Setup.AddBuildOptions(o);
         Setup.AddCreatureOptions(o);
         return o.Value("--world", "FILE", "load FILE if it exists; SAVE writes it", v => WorldPath = Path.GetFullPath(v))
-                .Value("--worlds", "DIR", "My Worlds: start in the Startup world (the switcher) as DS does; each world is "
+                .Value("--worlds", "DIR", "My Worlds (default: the install's machine.cfg Worlds Directory): start in the Startup world (the switcher) as DS does; each world is "
                        + "DIR/<name>/terrarium.world, written by SAVE (without one, a DS save in the folder is loaded)",
                        v => WorldsDir = Path.GetFullPath(v));
     }
@@ -30,6 +30,8 @@ sealed class WorldStart
     /// <summary>The world to show, on its world thread with live CAOS (not yet looping); also <see cref="Music"/> and <see cref="BodyArt"/>.</summary>
     public WorldThread Open()
     {
+        // Like the original game: without --worlds or --world, My Worlds is the install's machine.cfg "Worlds Directory"
+        WorldsDir ??= WorldPath == null && Setup.FromSave == null ? InstallDirs.For(Setup.InstallDir)[InstallDirs.Worlds] : null;
         var worldThread = WorldSwitcher.Open(Setup, WorldsDir, WorldPath);
         WorldPath = worldThread.Requests.WorldPath;
         Music = new MusicHost(Setup.Game);

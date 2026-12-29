@@ -32,7 +32,7 @@ public sealed class GameFiles : IGameFiles
     {
         var l = new List<GenomeFile>();
         if (dir == null || !Directory.Exists(dir)) return l;
-        foreach (string f in Directory.GetFiles(dir, "*.gen").Select(Path.GetFileName).Order()!)
+        foreach (string f in FileCase.GetFiles(dir, "*.gen").Select(Path.GetFileName).Order()!)
         {
             if (f.Length > 3 && char.IsDigit(f[0]) && f[3] == '-') continue;
             string[] p = f[..^4].Split('.');
@@ -94,8 +94,7 @@ public sealed class GameFiles : IGameFiles
 
     /// <summary>The photo file of that name in the world's image directory, or null.</summary>
     public string? PhotoPath(string name) =>
-        name.Length != 0 && name == Path.GetFileName(name) && WorldImagesDir is { } d &&
-        Path.Combine(d, name + ".s16") is var path && File.Exists(path) ? path : null;
+        name.Length != 0 && name == Path.GetFileName(name) && WorldImagesDir is { } d ? FileCase.File(d, name + ".s16") : null;
 
     /// <summary>World files no longer used, as paths within the world folder: World::MarkFileForAttic's list, and the
     /// one the last save took from it. DS writes both into the world file; ours does not yet.</summary>
@@ -138,7 +137,7 @@ public sealed class GameFiles : IGameFiles
     public string? WorldGeneticsDir => WorldFolder is { } f ? Path.Combine(f, "Genetics") : null;
 
     public bool GenomeFileExists(string moniker) =>
-        Pray.GeneticsDirs.Append(WorldGeneticsDir).Any(d => d != null && File.Exists(Path.Combine(d, moniker + ".gen")));
+        Pray.GeneticsDirs.Append(WorldGeneticsDir).Any(d => d != null && FileCase.File(d, moniker + ".gen") != null);
 
     /// <summary>A new genome's file, written as soon as the genome exists (GenomeStore::CrossoverFrom @00426010,
     /// IdenticalTwinFrom, CloneSlot, LoadEngineeredFile: Genome::WriteToFile @00424270, then MarkFileCreated).</summary>
@@ -167,19 +166,27 @@ public sealed class GameFiles : IGameFiles
     /// <summary>The sprite file of a gallery name (a world photo, else c16, else s16), or null.</summary>
     public string? SpritePath(string name) => PhotoPath(name) ??
         new[] { PrayManager.InstallImagesDir, ExtraImagesDir, imagesDir }.Where(d => d != null)
-            .SelectMany(d => new[] { ".c16", ".s16" }.Select(e => Path.Combine(d!, name + e))).FirstOrDefault(File.Exists);
+            .SelectMany(d => new[] { ".c16", ".s16" }.Select(e => FileCase.File(d!, name + e))).FirstOrDefault(p => p != null);
+
+    /// <summary>A sound file (name with extension) as FilePath::GetFullPath @0054A470 finds it: the auxiliary Sounds folders
+    /// first (a docked C3's), then the install's own; null if none.</summary>
+    public string? SoundPath(string file) =>
+        Dirs.Aux(InstallDirs.Sounds).Append(Dirs[InstallDirs.Sounds])
+            .Select(d => FileCase.File(d, file)).FirstOrDefault(p => p != null);
+
+    /// <summary>A bare file name, no folder part; dots are fine (C3's backgrounds are "norn3.0", "aqua2.6").</summary>
+    static bool SafeName(string name) => name.Length > 0 && name != "." && name != ".." && name == Path.GetFileName(name);
 
     /// <summary>The .blk file of a background name: the install's Backgrounds, else an auxiliary one (a docked C3); null if none.</summary>
     public string? BackgroundPath(string name) =>
-        name.Length == 0 || name != Path.GetFileName(name) || name.Contains('.') ? null
+        !SafeName(name) ? null
         : Dirs.All(InstallDirs.Backgrounds)
-            .Select(d => Path.Combine(d, name + ".blk")).FirstOrDefault(File.Exists);
+            .Select(d => FileCase.File(d, name + ".blk")).FirstOrDefault(p => p != null);
 
     /// <summary>A metaroom background (<see cref="BlkFile"/>, by its name without extension) as raw RGBA, not cached;
     /// null if there is no such file.</summary>
     public (int W, int H, byte[] Rgba)? BackgroundPixels(string name)
     {
-        if (name.Length == 0 || name != Path.GetFileName(name) || name.Contains('.')) return null;
         string? file = BackgroundPath(name);
         if (file == null) return null;
         var (rgb565, tw, th, px) = BlkFile.Read(File.ReadAllBytes(file));

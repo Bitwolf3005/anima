@@ -153,9 +153,12 @@ public sealed class SaveFile
     }
 
     /// <summary>Writes the save file, through a temporary file so a failed write leaves the old one.</summary>
-    public void Save(string path)
+    public void Save(string path) => Write(path, Header, Serialize());
+
+    /// <summary><see cref="Save"/> for an archive already serialized.</summary>
+    public static void Write(string path, string header, byte[] archive)
     {
-        File.WriteAllBytes(path + ".tmp", Pack(Header, Serialize()));
+        File.WriteAllBytes(path + ".tmp", Pack(header, archive));
         File.Move(path + ".tmp", path, overwrite: true);
     }
 

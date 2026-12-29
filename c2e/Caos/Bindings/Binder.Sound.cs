@@ -107,7 +107,7 @@ sealed partial class Binder
     void CheckSound(string name, string ext)
     {
         string file = name + ext;
-        if (!File.Exists(Path.Combine(h.Files.Dirs[InstallDirs.Sounds], file)))
+        if (h.Files.SoundPath(file) == null)
             throw new CaosRunError(0x74, $"Sound file '{file}' not found", file);
     }
     (Agent, string) SoundArgs(CaosMachine m)

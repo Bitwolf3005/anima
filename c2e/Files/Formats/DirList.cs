@@ -12,7 +12,7 @@ public static class DirList
     public static bool GetFilesInDirectory(string dir, List<string> into, string pattern = "*")
     {
         if (!Directory.Exists(dir)) return false;
-        var all = Directory.GetFileSystemEntries(dir, pattern);
+        var all = Directory.GetFileSystemEntries(dir, pattern, FileCase.AnyCase);
         if (all.Length == 0) return false;
         into.AddRange(all.Where(p => !Directory.Exists(p)).Select(p => Path.GetFileName(p)));
         return true;
@@ -21,7 +21,7 @@ public static class DirList
     public static bool GetDirsInDirectory(string dir, List<string> into, string pattern = "*")
     {
         if (!Directory.Exists(dir)) return false;
-        var all = Directory.GetFileSystemEntries(dir, pattern);
+        var all = Directory.GetFileSystemEntries(dir, pattern, FileCase.AnyCase);
         if (all.Length == 0) return false;
         into.AddRange(all.Where(Directory.Exists).Select(p => Path.GetFileName(p)).Where(n => !n.StartsWith('.')));
         return true;

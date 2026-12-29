@@ -4,8 +4,8 @@ namespace Anima.C2E.Presentation;
 /// <summary>The engine's SoundManager (Soundlib.obj) over a <see cref="Mixer"/>: 32 channels, the delayed queue,
 /// fades and the master volume ramp. Presentation only: nothing here changes the world. A sound is the first four
 /// characters of its name + ".wav" (EnsureInCache @00534AD0). No instance = no sound (theSoundManager 0). Not thread
-/// safe: the world thread.</summary>
-public sealed class SoundManager(string soundDir, Mixer mixer)
+/// safe: the world thread. <c>soundPath</c> finds a .wav (GameFiles.SoundPath: auxiliary folders, then the main one).</summary>
+public sealed class SoundManager(Func<string, string?> soundPath, Mixer mixer)
 {
     struct Slot
     {
@@ -23,8 +23,8 @@ public sealed class SoundManager(string soundDir, Mixer mixer)
     {
         string key = name.Length > 4 ? name[..4] : name;
         if (cache.TryGetValue(key, out var s)) return s;
-        string path = Path.Combine(soundDir, key + ".wav");
-        return cache[key] = File.Exists(path) ? Sample.FromWav(File.ReadAllBytes(path)) : null;
+        string? path = soundPath(key + ".wav");
+        return cache[key] = path != null ? Sample.FromWav(File.ReadAllBytes(path)) : null;
     }
 
     int Total(int volume) => Math.Max(-10000, volume + master);

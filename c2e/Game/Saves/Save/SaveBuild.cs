@@ -18,16 +18,33 @@ public static class SaveBuild
         string path = Path.Combine(folder, SaveImport.SaveFileName);
         if (w.SaveKept.Length == 0 || !File.Exists(path)) return false;
         var scripts = new SaveScripts();
-        var save = WorldSave.World(w, SaveFile.Load(path), scripts);
+        var save = WorldSave.World(w, Template(path), scripts);
         var empty = scripts.Unfilled.ToList();
         if (empty.Count > 0)
             throw new InvalidDataException("records pointed at but never filled: " + string.Join(", ", empty));
-        SaveFile.Parse(save.Header, save.Serialize(), "built save");      // never replace a save with an unreadable one
+        var archive = save.Serialize();
+        var back = SaveFile.Parse(save.Header, archive, "built save");      // never replace a save with an unreadable one
         WriteGenomes(w, Directory.CreateDirectory(Path.Combine(folder, "Genetics")).FullName);
-        save.Save(path + ".tmp");
+        SaveFile.Write(path + ".tmp", save.Header, archive);
         File.Copy(path, path + ".bak", true);
         File.Move(path + ".tmp", path, true);
+        lock (cacheLock) cache = (Path.GetFullPath(path), Stamp(path), back);
         return true;
+    }
+
+    // The save read back after the last write is the next save's template, as the file on disk would be, so a world
+    // that saves often (on a tablet each step takes seconds) does not read and parse it again. The build only copies
+    // from its template.
+    static readonly object cacheLock = new();
+    static (string Path, (DateTime, long) Stamp, SaveFile Save)? cache;
+
+    static (DateTime, long) Stamp(string path) { var f = new FileInfo(path); return (f.LastWriteTimeUtc, f.Length); }
+
+    static SaveFile Template(string path)
+    {
+        lock (cacheLock)
+            if (cache is { } c && c.Path == Path.GetFullPath(path) && c.Stamp == Stamp(path)) return c.Save;
+        return SaveFile.Load(path);
     }
 
     /// <summary>The genomes a load reads from Genetics: those of eggs and creatures. Files already there stay.</summary>

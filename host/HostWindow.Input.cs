@@ -47,7 +47,12 @@ sealed unsafe partial class HostWindow
     {
         int b = button switch { 1 => 1, 3 => 2, 2 => 4, _ => 0 };   // SDL left, right, middle → Windows' bits
         if (b == 0) return;
-        bool shift = (SDL_GetModState() & SDL_Keymod.SDL_KMOD_SHIFT) != 0;
+        Button(b, down, sx, sy, (SDL_GetModState() & SDL_Keymod.SDL_KMOD_SHIFT) != 0);
+    }
+
+    /// <summary>Button bit b (1 left, 2 right, 4 middle) down or up at a screen place, for the mouse and touch.</summary>
+    void Button(int b, bool down, float sx, float sy, bool shift)
+    {
         Send(w =>
         {
             var (x, y) = PointAt(w, sx, sy);
@@ -72,6 +77,7 @@ sealed unsafe partial class HostWindow
     bool KeyDown(SDL_Keycode key, SDL_Keymod mod)
     {
         bool ctrl = (mod & SDL_Keymod.SDL_KMOD_CTRL) != 0, alt = (mod & SDL_Keymod.SDL_KMOD_ALT) != 0;
+        if (touch) TouchKey(key);
         if (ctrl && !alt && key == SDL_Keycode.SDLK_Q) return true;
         if (ctrl && !alt && key == SDL_Keycode.SDLK_SPACE) { Send(_ => worldThread.Running = !worldThread.Running); return false; }
         if (VirtualKey(key) is not { } vk) return false;

@@ -80,6 +80,9 @@ public sealed partial class C2EWorld
         }
     }
 
+    /// <summary>The hand carries something (a host's touch drop on lift).</summary>
+    public bool HandCarries => Carrying.CarryingOf(Hand) != 0;
+
     /// <summary>Agent::IsTouching(0, 0) on the hand, for the hand's "look" (LinguisticFaculty::HearSentence).</summary>
     public long PointerIsTouching() => Hits.IsTouching(Hand, 0, 0)?.Id ?? 0;
 

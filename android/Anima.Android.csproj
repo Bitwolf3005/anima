@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Android app: SDL's Java activity (from ppy.SDL3-CS's aar) hosting the same C# host as the desktop.
+       Toolchain: `dotnet workload install android`; the Android SDK and JDK default to %USERPROFILE%\android\sdk and
+       \jdk (fetched there by `dotnet build -t:InstallAndroidDependencies`); set AndroidSdkDirectory/JavaSdkDirectory
+       to use others. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <LangVersion>14.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationId>org.anima.terrarium</ApplicationId>
+    <ApplicationTitle>Anima</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <RuntimeIdentifiers>android-arm64;android-arm;android-x64</RuntimeIdentifiers>
+    <!-- Reflection in the engine (creature binding, install lookup, physics) is not trim-annotated yet. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <!-- A whole APK even in Debug (no fast deployment), so a plain `adb install` works. -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <!-- The host is an Exe project; the app only uses its types. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' and Exists('$(USERPROFILE)\android\sdk')">$(USERPROFILE)\android\sdk</AndroidSdkDirectory>
+    <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' and Exists('$(USERPROFILE)\android\jdk')">$(USERPROFILE)\android\jdk</JavaSdkDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\host\Anima.Host.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+  </ItemGroup>
+</Project>

@@ -13,9 +13,14 @@ using static SDL.SDL3;
 
 namespace Anima.Host;
 
-static class Program
+public static class Program
 {
-    static int Main(string[] args)
+    /// <summary>Android: the bottom edge, in window pixels, of the screen part not covered by the on-screen keyboard
+    /// or the nav bar; 0 = nothing covered. The activity sets it on its UI thread.</summary>
+    public static int VisibleBottom;
+
+    /// <summary>The host's entry, also called by the Android activity.</summary>
+    public static int Main(string[] args)
     {
         try { return Run(args); }
         catch (Anima.C2E.Files.NoInstallException e) { Console.Error.WriteLine(e.Message); return 2; }

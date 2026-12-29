@@ -126,7 +126,7 @@ sealed class BodySprites : IBodyArt
             if (_lists.TryGetValue(cacheKey, out var l)) return l;
             l = new();
             foreach (string dir in overlay ? _overlayDirs : ext == ".att" ? _attDirs : _imageDirs)
-                foreach (string f in Directory.GetFiles(dir, "*" + ext).OrderBy(f => Path.GetFileName(f).ToUpperInvariant(), StringComparer.Ordinal))
+                foreach (string f in FileCase.GetFiles(dir, "*" + ext).OrderBy(f => Path.GetFileName(f).ToUpperInvariant(), StringComparer.Ordinal))
                 {
                     string name = Path.GetFileNameWithoutExtension(f);
                     if (overlay && !name.StartsWith("over_", StringComparison.OrdinalIgnoreCase)) continue;
@@ -172,7 +172,7 @@ sealed class BodySprites : IBodyArt
     /// <summary>The norn egg gallery (Norn Egg layer.cos: <c>new: simp 3 4 1 "eggs" 8 va60 0</c>): 17
     /// colour variants of 8 frames (0-2 growing, 3 nearly ready, 4-6 wobble, 7 cracked).</summary>
     public string? EggImage() =>
-        _imageDirs.Select(d => Path.Combine(d, "eggs.c16")).FirstOrDefault(File.Exists);
+        _imageDirs.Select(d => FileCase.File(d, "eggs.c16")).FirstOrDefault(p => p != null);
 
     /// <summary>The tint half of SkeletalCreature::ReadAppearanceGenes @0042DFE0 (decompile s33a) on a genome at
     /// <paramref name="ownStage"/>: pigment genes (2 6) from that stage down to the first stage that has any, each colour

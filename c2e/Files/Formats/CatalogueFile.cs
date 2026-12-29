@@ -22,7 +22,7 @@ public static class CatalogueFile
     public static Dictionary<string, List<string>> Load(string dir)
     {
         var tags = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var f in Directory.GetFiles(dir, "*.catalogue").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+        foreach (var f in FileCase.GetFiles(dir, "*.catalogue").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {
             string stem = Path.GetFileNameWithoutExtension(f);
             if (Lang.IsMatch(stem) && !stem.EndsWith("-en")) continue;
